@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Игра — HTMLblox</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="play-layout">
+  <header class="play-bar">
+    <div class="play-info">
+      <a href="/" class="btn btn-secondary">← В каталог</a>
+      <div>
+        <strong id="gameTitle">Загрузка...</strong>
+        <span id="gameAuthor" style="color: var(--muted); font-size: 0.85rem; margin-left: 8px;"></span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="status-badge">
+        <span id="wsDot" class="dot"></span>
+        <span id="wsStatus">Подключение...</span>
+      </div>
+      <button id="copyLinkBtn" class="btn btn-secondary">Пригласить</button>
+    </div>
+  </header>
+
+  <iframe
+    id="gameFrame"
+    class="game-frame"
+    sandbox="allow-scripts allow-pointer-lock"
+  ></iframe>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const gameId = params.get('id');
+
+    const gameTitleEl = document.getElementById('gameTitle');
+    const gameAuthorEl = document.getElementById('gameAuthor');
+    const gameFrame = document.getElementById('gameFrame');
+    const wsDot = document.getElementById('wsDot');
+    const wsStatus = document.getElementById('wsStatus');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+    if (!gameId) {
+      location.href = '/';
+    }
+
+    copyLinkBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(location.href);
+      const orig = copyLinkBtn.textContent;
+      copyLinkBtn.textContent = 'Ссылка скопирована!';
+      setTimeout(() => (copyLinkBtn.textContent = orig), 2000);
+    });
+
+    let ws = null;
+    let iframeReady = false;
+    let welcomeCache = null;
+    const messageQueue = [];
+    const peersSet = new Set();
+
+    function updatePlayersCounter() {
+      const total = peersSet.size + 1;
+      wsStatus.textContent = `Онлайн: ${total}`;
+    }
+
+    function sendToIframe(msg) {
+      if (iframeReady && gameFrame.contentWindow) {
+        gameFrame.contentWindow.postMessage(msg, '*');
+      } else {
+        messageQueue.push(msg);
+      }
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.source !== gameFrame.contentWindow) return;
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+
+      if (d.type === 'htmlblox:ready') {
+        iframeReady = true;
+        if (welcomeCache) {
+          gameFrame.contentWindow.postMessage(welcomeCache, '*');
+        }
+        while (messageQueue.length > 0) {
+          gameFrame.contentWindow.postMessage(messageQueue.shift(), '*');
+        }
+      } else if (d.type === 'htmlblox:send') {
+        if (ws && ws.readyState === WebSocket.OPEN && d.payload && typeof d.payload === 'object') {
+          ws.send(JSON.stringify(d.payload));
+        }
+      }
+    });
+
+    function connectWebSocket() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/?game=${encodeURIComponent(gameId)}`);
+
+      ws.onopen = () => {
+        wsDot.classList.add('online');
+      };
+
+      ws.onmessage = (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === 'welcome') {
+          peersSet.clear();
+          (msg.peers || []).forEach((p) => peersSet.add(p));
+          updatePlayersCounter();
+
+          welcomeCache = {
+            type: 'htmlblox:welcome',
+            id: msg.id,
+            peers: msg.peers || []
+          };
+          if (iframeReady && gameFrame.contentWindow) {
+            gameFrame.contentWindow.postMessage(welcomeCache, '*');
+          }
+        } else {
+          if (msg.type === 'join') peersSet.add(msg.id);
+          if (msg.type === 'leave') peersSet.delete(msg.id);
+          updatePlayersCounter();
+
+          sendToIframe({
+            type: 'htmlblox:msg',
+            msg
+          });
+        }
+      };
+
+      ws.onclose = () => {
+        wsDot.classList.remove('online');
+        wsStatus.textContent = 'Отключено';
+      };
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`);
+        if (!res.ok) throw new Error('Игра не найдена');
+        const game = await res.json();
+
+        document.title = `${game.title} — HTMLblox`;
+        gameTitleEl.textContent = game.title;
+        gameAuthorEl.textContent = `от @${game.author}`;
+
+        connectWebSocket();
+        gameFrame.src = `/games/${encodeURIComponent(game.id)}.html`;
+      } catch (err) {
+        gameTitleEl.textContent = err.message;
+        wsStatus.textContent = 'Ошибка';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

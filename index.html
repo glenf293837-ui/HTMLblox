@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTMLblox — Платформа HTML5-мультиплеерных игр</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">
+      <span class="brand-badge">HTML</span>blox
+    </a>
+    <div class="topbar-actions">
+      <button id="openUploadBtn" class="btn btn-primary">+ Загрузить игру</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <input
+        type="text"
+        id="searchInput"
+        class="search-input"
+        placeholder="Поиск игр по названию или автору..."
+      />
+      <div class="storage-pill" id="statsPill">
+        Загрузка статистики...
+      </div>
+    </div>
+
+    <div id="gamesGrid" class="games-grid"></div>
+
+    <section class="sdk-box">
+      <h3>Как добавить мультиплеер в свою HTML-игру?</h3>
+      <p style="color: var(--muted); font-size: 0.9rem;">
+        Загрузите один самодостаточный <code>.html</code> файл (до 500 КБ). Сервер автоматически встроит объект <code>window.HTMLblox</code>:
+      </p>
+      <pre><code>// Ваш ID и список ID других игроков в комнате:
+console.log(HTMLblox.id, HTMLblox.peers);
+
+// Отправить данные всем в комнате:
+HTMLblox.send({ x: 120, y: 80, msg: 'Привет!' });
+
+// События комнаты:
+HTMLblox.onJoin((peerId) => console.log('Вошёл игрок:', peerId));
+HTMLblox.onLeave((peerId) => console.log('Вышел игрок:', peerId));
+HTMLblox.onMessage((data, fromId) => console.log('От', fromId, data));</code></pre>
+    </section>
+  </main>
+
+  <div id="uploadModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Опубликовать игру</h2>
+        <button id="closeUploadBtn" class="close-btn">&times;</button>
+      </div>
+
+      <form id="uploadForm">
+        <div class="form-group">
+          <label for="titleInput">Название игры *</label>
+          <input type="text" id="titleInput" name="title" maxlength="60" required placeholder="Например: Космическая дуэль" />
+        </div>
+
+        <div class="form-group">
+          <label for="authorInput">Автор</label>
+          <input type="text" id="authorInput" name="author" maxlength="30" placeholder="Ваш никнейм" />
+        </div>
+
+        <div class="form-group">
+          <label for="descInput">Описание</label>
+          <textarea id="descInput" name="description" maxlength="300" placeholder="Управление, цель игры..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="fileInput">HTML-файл (макс. 500 КБ) *</label>
+          <input type="file" id="fileInput" name="file" accept=".html,text/html" required />
+        </div>
+
+        <div id="uploadError" class="error-msg"></div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="width: 100%; justify-content: center;">
+          Опубликовать
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

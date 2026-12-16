@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Мультиплеерная арена</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111827; color: #fff; font-family: sans-serif; }
+    #hud { position: fixed; top: 12px; left: 12px; background: rgba(0,0,0,0.6); padding: 8px 14px; border-radius: 8px; pointer-events: none; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="hud">Двигайте мышью или касайтесь экрана. Игроков в комнате: <span id="cnt">1</span></div>
+  <canvas id="c"></canvas>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const cntEl = document.getElementById('cnt');
+
+    function resize() {
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const players = new Map();
+    const myColor = `hsl(${Math.floor(Math.random() * 360)}, 80%, 60%)`;
+    const me = { x: canvas.width / 2, y: canvas.height / 2, color: myColor };
+
+    function updateCount() {
+      cntEl.textContent = players.size + 1;
+    }
+
+    function sendPos() {
+      if (window.HTMLblox) {
+        HTMLblox.send({ x: me.x / canvas.width, y: me.y / canvas.height, color: me.color });
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      me.x = e.clientX;
+      me.y = e.clientY;
+      sendPos();
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      const t = e.touches?.[0];
+      if (!t) return;
+      me.x = t.clientX;
+      me.y = t.clientY;
+      sendPos();
+    });
+
+    const waitSdk = setInterval(() => {
+      if (!window.HTMLblox) return;
+      clearInterval(waitSdk);
+
+      HTMLblox.onJoin((id) => {
+        players.set(id, { x: 0.5, y: 0.5, color: '#38bdf8' });
+        updateCount();
+        sendPos();
+      });
+
+      HTMLblox.onLeave((id) => {
+        players.delete(id);
+        updateCount();
+      });
+
+      HTMLblox.onMessage((data, from) => {
+        if (typeof data.x === 'number' && typeof data.y === 'number') {
+          players.set(from, data);
+          updateCount();
+        }
+      });
+
+      sendPos();
+    }, 50);
+
+    function drawPlayer(x, y, color, label) {
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y - 24);
+    }
+
+    function loop() {
+      ctx.fillStyle = 'rgba(17, 24, 39, 0.25)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const [id, p] of players.entries()) {
+        drawPlayer(p.x * canvas.width, p.y * canvas.height, p.color || '#38bdf8', `Игрок #${id}`);
+      }
+      drawPlayer(me.x, me.y, me.color, `Вы (#${window.HTMLblox?.id ?? '...'})`);
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
