@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 
 const GAMES_DIR = path.join(__dirname, 'games');
 const DB_FILE = path.join(__dirname, 'games.json');
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PUBLIC_DIR = __dirname;
 
 const MAX_FILE_SIZE = 500 * 1024;
 const MAX_TOTAL_STORAGE = 3 * 1024 * 1024 * 1024;
